@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jara Tech: Football 2026 Shootout</title>
+    <style>
+        /* CSS STYLING */
+        body { 
+            background: #1a472a; 
+            color: white; 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            text-align: center; 
+            margin: 0;
+            overflow: hidden;
+        }
+        .header {
+            background: rgba(0, 0, 0, 0.7);
+            padding: 15px;
+            border-bottom: 3px solid #ffeb3b;
+        }
+        .stats-bar {
+            display: flex;
+            justify-content: space-around;
+            background: #222;
+            padding: 10px;
+            font-weight: bold;
+            font-size: 1.2rem;
+        }
+        canvas { 
+            background: #2d5a27; 
+            border: 5px solid white; 
+            cursor: crosshair; 
+            margin-top: 20px;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+            max-width: 95%;
+        }
+        #message { 
+            font-size: 2rem; 
+            font-weight: bold; 
+            color: #ffeb3b; 
+            height: 50px;
+            margin-top: 10px;
+            text-shadow: 2px 2px #000;
+        }
+        .instructions {
+            color: #ccc;
+            margin-bottom: 10px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>JARA TECH: WORLD CUP 2026</h1>
+        <p class="instructions">Click anywhere in the goal to kick the ball!</p>
+    </div>
+
+    <div class="stats-bar">
+        <div>STAGE: <span id="stage">Qualifiers</span></div>
+        <div>ROUND: <span id="round">1</span>/10</div>
+        <div>GOALS: <span id="score">0</span></div>
+    </div>
+
+    <div id="message">GET READY!</div>
+
+    <canvas id="gameCanvas" width="800" height="450"></canvas>
+
+    <script>
+        // JAVASCRIPT GAME LOGIC
+        const canvas = document.getElementById("gameCanvas");
+        const ctx = canvas.getContext("2d");
+
+        // Game Settings
+        let stage = "Qualifiers";
+        let round = 1;
+        let score = 0;
+        let isShooting = false;
+        
+        let ball = { x: 400, y: 380, radius: 15, startX: 400, startY: 380 };
+        let keeper = { x: 360, y: 150, width: 80, height: 100, speed: 4 };
+        let target = { x: 400, y: 380 };
+
+        const stages = ["Qualifiers", "Quarter-Final", "Semi-Final", "Final"];
+        let stageIndex = 0;
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Draw Grass Lines
+            ctx.strokeStyle = "rgba(255,255,255,0.2)";
+            ctx.lineWidth = 2;
+            for(let i=0; i<canvas.height; i+=40) {
+                ctx.beginPath();
+                ctx.moveTo(0, i);
+                ctx.lineTo(canvas.width, i);
+                ctx.stroke();
+            }
+
+            // Draw Goal Post
+            ctx.strokeStyle = "white";
+            ctx.lineWidth = 8;
+            ctx.strokeRect(200, 100, 400, 180); 
+            
+            // Draw Netting
+            ctx.lineWidth = 1;
+            ctx.strokeStyle = "rgba(255,255,255,0.3)";
+            for(let i=210; i<600; i+=20) {
+                ctx.beginPath(); ctx.moveTo(i, 100); ctx.lineTo(i, 280); ctx.stroke();
+            }
+            for(let i=110; i<280; i+=20) {
+                ctx.beginPath(); ctx.moveTo(200, i); ctx.lineTo(600, i); ctx.stroke();
+            }
+
+            // Draw Keeper (Uniform)
+            ctx.fillStyle = "#2196F3"; // Blue Jersey
+            ctx.fillRect(keeper.x, keeper.y, keeper.width, keeper.height);
+            ctx.fillStyle = "#ffe0bd"; // Face
+            ctx.fillRect(keeper.x + 20, keeper.y - 20, 40, 40);
+
+            // Draw Ball
+            ctx.beginPath();
+            ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
+            ctx.fillStyle = "white";
+            ctx.fill();
+            ctx.strokeStyle = "black";
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            ctx.closePath();
+        }
+
+        function update() {
+            // Move Keeper
+            keeper.x += keeper.speed;
+            if (keeper.x + keeper.width > 600 || keeper.x < 200) {
+                keeper.speed *= -1;
+            }
+        }
+
+        canvas.addEventListener("mousedown", (e) => {
+            if (isShooting) return;
+
+            const rect = canvas.getBoundingClientRect();
+            target.x = (e.clientX - rect.left) * (canvas.width / rect.width);
+            target.y = (e.clientY - rect.top) * (canvas.height / rect.height);
+            
+            isShooting = true;
+            shoot();
+        });
+
+        function shoot() {
+            let steps = 0;
+            let maxSteps = 25;
+            let dx = (target.x - ball.x) / maxSteps;
+            let dy = (target.y - ball.y) / maxSteps;
+
+            let anim = setInterval(() => {
+                ball.x += dx;
+                ball.y += dy;
+                ball.radius -= 0.2; // Shrink to simulate distance
+                steps++;
+
+                // Collision Detection with Keeper
+                if (ball.x > keeper.x && ball.x < keeper.x + keeper.width &&
+                    ball.y > keeper.y && ball.y < keeper.y + keeper.height) {
+                    clearInterval(anim);
+                    finishRound(false); // Saved
+                } 
+                
+                // Check if reached goal line
+                else if (steps >= maxSteps) {
+                    clearInterval(anim);
+                    if (ball.x > 200 && ball.x < 600 && ball.y > 100 && ball.y < 280) {
+                        finishRound(true); // Scored
+                    } else {
+                        finishRound(false); // Missed
+                    }
+                }
+            }, 20);
+        }
+
+        function finishRound(isGoal) {
+            if (isGoal) {
+                score++;
+                document.getElementById("message").innerText = "GOAL!! ⚽";
+                document.getElementById("message").style.color = "#4CAF50";
+            } else {
+                document.getElementById("message").innerText = "SAVED / MISSED! ❌";
+                document.getElementById("message").style.color = "#f44336";
+            }
+
+            document.getElementById("score").innerText = score;
+            
+            setTimeout(() => {
+                reset();
+                logicProgression();
+            }, 1200);
+        }
+
+        function reset() {
+            ball.x = ball.startX;
+            ball.y = ball.startY;
+            ball.radius = 15;
+            isShooting = false;
+            document.getElementById("message").innerText = "READY...";
+            document.getElementById("message").style.color = "#ffeb3b";
+        }
+
+        function logicProgression() {
+            round++;
+            let maxRounds = (stage === "Qualifiers") ? 10 : 1; 
+
+            if (round > maxRounds) {
+                stageIndex++;
+                if (stageIndex >= stages.length) {
+                    alert("WORLD CHAMPION! Final Score: " + score);
+                    location.reload();
+                    return;
+                }
+                stage = stages[stageIndex];
+                round = 1;
+                keeper.speed = Math.abs(keeper.speed) + 2; // Increase speed
+                keeper.speed *= (Math.random() > 0.5 ? 1 : -1); 
+            }
+
+            document.getElementById("stage").innerText = stage;
+            document.getElementById("round").innerText = round;
+        }
+
+        function gameLoop() {
+            update();
+            draw();
+            requestAnimationFrame(gameLoop);
+        }
+
+        gameLoop();
+    </script>
+</body>
+</html>
